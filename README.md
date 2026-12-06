@@ -1,2 +1,12 @@
 # code-snippet
 내가 자주사용하는 코드들을 기록해두는 저장소
+
+구조: `언어/세부주제/스니펫파일`
+
+## 목차
+
+<!-- 언어 → 세부주제 → 스니펫 순서로 추가. 형식:
+## Python
+### data-processing
+- [fill_missing_values](python/data-processing/fill_missing_values.py) — 컬럼 타입별 결측치 채우기
+-->
