@@ -5,6 +5,10 @@
 
 ## 목차
 
+## Python
+### image
+- [load_image](python/image/load_image.py) — PIL로 이미지 로드 (EXIF 회전 반영, 색상 모드 변환)
+
 <!-- 언어 → 세부주제 → 스니펫 순서로 추가. 형식:
 ## Python
 ### data-processing
