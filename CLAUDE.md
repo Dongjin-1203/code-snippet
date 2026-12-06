@@ -46,11 +46,65 @@ sql/
 - 의존성은 헤더에만 적는다. 레포 전체 `requirements.txt`나 `package.json`은 만들지 않는다.
 - 주석과 설명은 한국어로 쓴다. 식별자는 영어로 쓴다.
 
-### Python 버전
+## Python 작성 규칙
+
+### 버전
 
 - 기준은 Python 3.12. 최소 3.10에서 돌아가야 한다.
 - 3.10 문법(`match`, `X | Y` 타입 힌트 등)은 자유롭게 쓴다.
 - 3.11 이상에서만 되는 기능(`tomllib`, `ExceptionGroup`, `Self` 등)을 쓰면 헤더의 의존성 칸에 `Python>=3.11`처럼 적는다.
+
+### 파일 템플릿
+
+```python
+"""
+용도: JSON 파일을 읽어 dict로 반환한다.
+의존성: 없음 (표준 라이브러리)
+사용 예:
+    data = load_json("config.json")
+출처: -
+"""
+import json
+from pathlib import Path
+
+DEFAULT_ENCODING = "utf-8"
+
+
+def load_json(path: str | Path, encoding: str = DEFAULT_ENCODING) -> dict:
+    """JSON 파일을 읽어 dict로 반환한다.
+
+    Args:
+        path: 읽을 파일 경로.
+        encoding: 파일 인코딩.
+
+    Returns:
+        파싱된 JSON 객체.
+
+    Raises:
+        FileNotFoundError: 파일이 없을 때.
+    """
+    with open(path, encoding=encoding) as f:
+        return json.load(f)
+
+
+if __name__ == "__main__":
+    print(load_json("/path/to/file.json"))
+```
+
+순서: 헤더 docstring → import → 상수 → 함수/클래스 → `if __name__ == "__main__":` 예시.
+
+### 규칙
+
+- **타입 힌트**: 모든 함수의 인자와 반환값에 붙인다. 3.10 문법(`list[str]`, `dict[str, int]`, `X | None`)을 쓰고 `typing.Optional`, `List`, `Dict`는 쓰지 않는다.
+- **Docstring**: Google 스타일(`Args` / `Returns` / `Raises`), 내용은 한국어. 공개 함수에는 필수이고, `_`로 시작하는 내부 헬퍼는 한 줄 요약이면 된다.
+- **스타일**: PEP 8, 한 줄 최대 88자, 문자열은 큰따옴표. 포매터·린터 설정 파일은 레포에 두지 않는다.
+- **import**: 표준 라이브러리 → 서드파티 → 로컬 순으로 묶고 그룹 사이에 빈 줄을 둔다. `import *`는 쓰지 않는다.
+- **출력**: 함수는 값을 반환한다. `print`는 `__main__` 예시에서만 쓴다. `logging`은 로깅 자체가 주제인 스니펫에서만 쓴다.
+- **함수 vs 클래스**: 함수를 우선한다. 상태를 들고 있어야 할 때만 클래스를 쓰고, 데이터 묶음은 `@dataclass`로 만든다.
+- **관용 표현**: 경로는 `pathlib`, 문자열 조립은 f-string을 쓴다. 파일을 열 때는 `encoding`을 반드시 명시한다 (Windows 기본 인코딩 문제 방지).
+- **예외 처리**: `except:`나 `except Exception: pass`처럼 실패를 숨기지 않는다. 잡을 예외를 구체적으로 적는다.
+- **설정값과 비밀값**: 바꿔 쓸 값은 파일 상단 대문자 상수로 둔다. API 키 같은 비밀값은 `os.environ["API_KEY"]`로 읽는다.
+- **비동기**: `async` 스니펫은 `__main__`에서 `asyncio.run(main())`으로 실행 예시를 보여준다.
 
 ## 스니펫 추가/수정 절차
 
