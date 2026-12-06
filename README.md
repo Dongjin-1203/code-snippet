@@ -11,6 +11,7 @@
 
 ### langchain
 - [basic_chatbot](python/langchain/basic_chatbot.py) — LangChain 1.x LCEL + OpenAI 기본 챗봇 (대화 기록, 스트리밍)
+- [rag_agent/](python/langchain/rag_agent/) — 규칙 라우팅 + RAG 서브에이전트 + Qdrant RRF 하이브리드 검색 (create_agent)
 
 <!-- 언어 → 세부주제 → 스니펫 순서로 추가. 형식:
 ## Python
