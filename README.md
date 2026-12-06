@@ -9,6 +9,9 @@
 ### image
 - [load_image](python/image/load_image.py) — PIL로 이미지 로드 (EXIF 회전 반영, 색상 모드 변환)
 
+### langchain
+- [basic_chatbot](python/langchain/basic_chatbot.py) — LangChain 1.x LCEL + OpenAI 기본 챗봇 (대화 기록, 스트리밍)
+
 <!-- 언어 → 세부주제 → 스니펫 순서로 추가. 형식:
 ## Python
 ### data-processing
