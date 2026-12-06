@@ -8,6 +8,7 @@
 ## Python
 ### image
 - [load_image](python/image/load_image.py) — PIL로 이미지 로드 (EXIF 회전 반영, 색상 모드 변환)
+- [image_to_array](python/image/image_to_array.py) — PIL 이미지 ↔ NumPy 배열 변환 (정규화, HWC/CHW)
 
 ### langchain
 - [basic_chatbot](python/langchain/basic_chatbot.py) — LangChain 1.x LCEL + OpenAI 기본 챗봇 (대화 기록, 스트리밍)
