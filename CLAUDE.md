@@ -128,3 +128,8 @@ if __name__ == "__main__":
 `<add|update|remove>(<언어>/<세부주제>): <한 줄 설명>`
 
 예: `add(python/data-processing): 결측치 채우기 스니펫`
+
+## 커밋과 push
+
+- 커밋하면 따로 묻지 않고 바로 현재 브랜치를 `origin`에 push한다 (`git push -u origin HEAD`).
+- force push는 하지 않는다. push가 거절되면 멈추고 사용자에게 알린다.
