@@ -30,12 +30,23 @@ README.md                 # 스니펫 목차
 
 ## 설치·실행·검사 명령
 
-레포 전체 의존성 파일(`requirements.txt`, `pyproject.toml`, `package.json`)은 없다. 각 스니펫의 의존성은 파일 헤더의 `의존성:` 칸에 있다. 아래 명령은 `uv`(uvx 포함)를 기준으로 하며, 2026-12-14에 Windows + Python 3.12.3 + uv 환경에서 직접 실행해 통과를 확인했다.
+레포 전체 의존성 파일(`requirements.txt`, `pyproject.toml`, `package.json`)은 없다. 각 스니펫의 의존성은 파일 헤더의 `의존성:` 칸에 있다. 아래 명령은 `uv`(uvx 포함)를 기준으로 하며, 2026-12-14에 Windows + uv 환경(Python 3.10.14, 3.12.3)에서 아래 블록의 명령을 그대로 실행해 모두 종료 코드 0을 확인했다.
 
 ```bash
-# 스니펫 실행: 헤더의 의존성을 그때그때 붙여서 실행한다 (예시)
-uv run --no-project --with pillow python python/image/load_image.py
-uv run --no-project --with pillow --with numpy python python/image/image_to_array.py
+# 스니펫 실행 예시: 헤더의 의존성을 그때그때 붙이고, 임시 폴더에 만든 합성 이미지로
+# 이미지 스니펫 두 개의 함수를 실제로 호출한다 (레포에 샘플 이미지는 두지 않는다)
+uv run --no-project --with pillow --with numpy python -c "
+import runpy, tempfile
+from pathlib import Path
+from PIL import Image
+path = Path(tempfile.mkdtemp()) / 'sample.png'
+Image.new('RGB', (64, 48), 'red').save(path)
+load = runpy.run_path('python/image/load_image.py', run_name='example')
+conv = runpy.run_path('python/image/image_to_array.py', run_name='example')
+img = load['load_image'](path)
+x = conv['image_to_array'](img, normalize=True, channels_first=True)
+print(img.size, img.mode, x.shape, x.dtype, conv['array_to_image'](x, channels_first=True).size)
+"
 
 # 린트 (CI와 동일. 린터 설정 파일을 두지 않으므로 옵션은 명령 인자로 준다)
 uvx ruff check --select E4,E7,E9,F,W,UP,I --target-version py310 \
@@ -50,7 +61,10 @@ uv run --no-project --python 3.10 --with pillow --with numpy python -c "import r
 
 - `uv`가 없으면 `pip install ruff pillow numpy` 후 `ruff check …`, `python -m compileall -q python`으로 같은 검사를 할 수 있다.
 - 테스트 프레임워크(pytest 등)는 쓰지 않는다. 위 스모크가 테스트 역할을 한다.
-- CI에서 제외하는 것: `python/langchain/` 아래 스니펫의 import(langchain·qdrant·fastembed 등 무거운 의존성, `OPENAI_API_KEY` 필요), 실제 API 호출, GPU·대용량 데이터·학습이 필요한 코드. 이들은 문법 컴파일과 린트만 받는다.
+- 스니펫 파일을 직접 실행(`python python/image/load_image.py`)하면 `__main__` 예시가 자리표시자 경로(`/path/to/image.jpg`)를 열어 `FileNotFoundError`로 종료 코드 1이 난다. 직접 실행하려면 경로를 실제 파일로 바꾼다. 위 실행 예시와 임포트 스모크는 `__main__`을 실행하지 않는다.
+- CI 임포트 스모크 대상: `python/image/load_image.py`, `python/image/image_to_array.py`, `python/langchain/rag_agent/router.py`(표준 라이브러리만 사용). 목록은 `.github/workflows/ci.yml`의 `SMOKE`와 같다.
+- CI에서 import하지 않는 것: 외부 의존성(langchain·qdrant·fastembed 등)이 있는 `python/langchain/basic_chatbot.py`, `python/langchain/rag_agent/agent.py`, `python/langchain/rag_agent/vectorstore.py`. 이들은 문법 컴파일과 린트만 받는다.
+- 이와 별도로 실제 API 호출(`OPENAI_API_KEY` 필요), GPU·대용량 데이터·학습이 필요한 실행은 CI에서 하지 않는다.
 - 새 스니펫이 가벼운 의존성(표준 라이브러리, pillow, numpy 수준)만 쓰면 CI의 임포트 스모크 목록에 경로를 추가한다.
 
 ## 스니펫 파일 규칙
