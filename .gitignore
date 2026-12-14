@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 대용량 산출물 (AGENTS.md 금지사항)
+qdrant_data/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
