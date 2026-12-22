@@ -7,7 +7,7 @@ Figma에 없는 값은 "Figma에 없음"으로 적었고, 코드에서 쓰는 �
 ## 규칙
 
 1. 컴포넌트와 화면은 **Semantic 토큰**(`--background`, `--primary` …)만 쓴다. Primitive(`--color-blue-600` …)와 hex 값을 직접 쓰지 않는다.
-2. 간격은 `calc(var(--spacing) * n)`, 모서리는 `--radius-*`, 그림자는 `--shadow-*`, 글자는 `font: var(--font-*)` + `letter-spacing: var(--tracking-*)`로 쓴다.
+2. 간격은 `calc(var(--spacing) * n)`, 컴포넌트 치수는 `--size-*`, 모서리는 `--radius-*`, 그림자는 `--shadow-*`, 글자는 `font: var(--font-*)` + `letter-spacing: var(--tracking-*)`로 쓴다.
 3. 다크 모드는 `<html class="dark">`로 바꾼다. Semantic 토큰만 쓰면 컴포넌트를 고칠 필요가 없다.
 4. 토큰 이름은 shadcn/ui CSS 변수와 같다. 글자·간격 스케일은 Wanted Montage를 따른다(Figma 표지 설명).
 5. 비활성은 요소 전체 `opacity: var(--opacity-disabled)`(0.4)로 표현한다.
@@ -55,25 +55,28 @@ Primitive: neutral·blue·red·green·amber 각 50~950 (Tailwind 팔레트와 �
 - 간격: `--spacing` = 4px. 쓰는 배수 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16 (2~64px).
 - 모서리: none 0 · xs 4 · sm 6 · md 8 · lg 12 · xl 16 · full 9999.
 - 그림자(Elevation): xs · sm · md · lg · xl · spread. 카드·표 패널 = sm, 모달 = lg.
+- 치수: control sm 32 · md 40 · lg 48(버튼 높이, Input 필드 40), Input 폭 320, Card 폭 360.
 - 레이아웃 그리드·브레이크포인트: Figma에 없음.
 
 ## 컴포넌트 기준
 
 | 컴포넌트 | 크기·모양 | 토큰 | Figma |
 |---|---|---|---|
-| Button | sm 32h·px12·sm 모서리·label-2 / md 40h·px16·md·label-1 / lg 48h·px20·md·body-1 | primary · secondary · outline(background+border) · ghost · destructive | 있음 (로딩·포커스·hover는 없음) |
+| Button | sm 32h·px12·sm 모서리·label-2 / md 40h·px16·md·label-1 / lg 48h·px20·md·body-1 | primary · secondary · outline(background+border) · ghost · destructive | 있음 (포커스·hover는 없음) |
 | Input | 라벨-필드-도움말 세로 간격 6, 필드 40h·px12·md 모서리 | `--input` 테두리, Focus `--ring` 2px, Error `--destructive` | 있음 |
 | Card | p24·간격16·lg 모서리·border·shadow-sm, 하단 버튼 오른쪽 정렬 간격8 | `--card` | 있음 |
-| Modal | Card와 같은 간격·글자, 폭 400 | `--popover`, shadow-lg | **Figma에 없음** |
-| Table | 머리글 py8·px12 label-2 muted / 행 p12 body-2, 첫 열 label-1, 행 아래 border | `--card`, `--border` | 템플릿 "Table panel"만 있음 (정렬·빈·로딩 상태 없음) |
+| Modal | Card와 같은 간격·글자, 폭 `--size-modal-width` | `--popover`, shadow-lg | **Figma에 없음** |
+| Table | 머리글 py8·px12 label-2 muted / 행 p12 body-2, 첫 열 label-1, 행 아래 border | `--card`, `--border` | 템플릿 "Table panel"만 있음 (빈 상태 없음) |
 
 ## Figma에 없음 (구현 임시값)
 
 | 항목 | 구현에서 쓴 값 |
 |---|---|
-| 모달 컴포넌트·배경막 색 | Card 구조 + `--popover` + `--shadow-lg`, 배경막 `--overlay` = rgb(10 10 10 / 0.5) |
-| 버튼 로딩 표시 | 글자색 원형 회전 표시 + `aria-busy` |
-| 버튼·정렬 버튼 포커스 표시 | `--ring` 2px outline (Input Focus를 따름) |
+| 모달 컴포넌트 | Card 구조 + `--popover` + `--shadow-lg` |
+| 모달 폭 `--size-modal-width` | 400px (Card 360보다 한 단계 넓게) |
+| 배경막 `--overlay` | rgb(10 10 10 / 0.5) = neutral-950의 50% |
+| 버튼·닫기 버튼 포커스 표시 `--focus-ring-width`·`--focus-ring-offset` | `--ring` 2px outline, 간격 2px (Input Focus 테두리 2px를 따름) |
 | hover·pressed 상태 | 구현하지 않음 |
-| 표 정렬 표시·빈 상태·로딩 상태 | 머리글 옆 ▲▼↕, 가운데 정렬 `--muted-foreground` 글자 |
-| 한글 글꼴, 그리드·브레이크포인트, 애니메이션 시간 | 없음 (시스템 글꼴 대체) |
+| 표 빈 상태 | 가운데 정렬 `--muted-foreground` 글자 |
+| 한글 글꼴, 그리드·브레이크포인트 | 정하지 않음 (한글은 시스템 글꼴로 대체) |
+| 로딩 상태(버튼·표·모달 확인), 표 정렬 | 이 스니펫 범위 밖. 구현하지 않음 |

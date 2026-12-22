@@ -37,7 +37,7 @@
 
 .td,
 .tdPrimary,
-.status {
+.empty {
   padding: calc(var(--spacing) * 3);
   border-bottom: 1px solid var(--border);
 }
@@ -53,35 +53,11 @@
   letter-spacing: var(--tracking-label-1);
 }
 
-/* 빈 상태·로딩: Figma에 없음 → 가운데 정렬 보조 글자 */
-.status {
+/* 빈 상태: Figma에 없음 → 가운데 정렬 보조 글자 */
+.empty {
   padding-block: calc(var(--spacing) * 10);
   text-align: center;
   font: var(--font-body-2);
   letter-spacing: var(--tracking-body-2);
   color: var(--muted-foreground);
-}
-
-/* 정렬 버튼: Figma에 없음 → 머리글 글자 그대로, 오른쪽에 방향 표시 */
-.sortButton {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 1);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-
-.sortButton:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.sortIcon {
-  font: var(--font-caption-2);
 }

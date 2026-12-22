@@ -13,7 +13,13 @@
  */
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 
 import { Button, type ButtonVariant } from "./Button";
 import styles from "./Modal.module.css";
@@ -30,8 +36,28 @@ export interface ModalProps {
   confirmLabel?: string;
   cancelLabel?: string;
   confirmVariant?: ButtonVariant;
-  /** 확인 처리 중. 확인 버튼에 로딩을 표시한다. */
-  confirmLoading?: boolean;
+}
+
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Tab·Shift+Tab이 첫/마지막 요소에서 반대쪽 끝으로 돌게 한다. */
+function trapTab(event: KeyboardEvent<HTMLDialogElement>): void {
+  if (event.key !== "Tab") return;
+  const items = Array.from(
+    event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE),
+  );
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === event.currentTarget)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 export function Modal({
@@ -44,7 +70,6 @@ export function Modal({
   confirmLabel = "확인",
   cancelLabel = "취소",
   confirmVariant = "primary",
-  confirmLoading = false,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -74,6 +99,8 @@ export function Modal({
         event.preventDefault();
         onClose();
       }}
+      // 포커스 가둠: 브라우저 주소창 등으로 빠져나가지 않게 한다
+      onKeyDown={trapTab}
       // 배경(::backdrop) 클릭은 dialog 자신이 target이 된다
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -111,11 +138,7 @@ export function Modal({
             {cancelLabel}
           </Button>
           {onConfirm && (
-            <Button
-              variant={confirmVariant}
-              onClick={onConfirm}
-              loading={confirmLoading}
-            >
+            <Button variant={confirmVariant} onClick={onConfirm}>
               {confirmLabel}
             </Button>
           )}

@@ -9,7 +9,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: calc(var(--spacing) * 1.5);
-  width: 320px;
+  width: var(--size-input-width);
   max-width: 100%;
 }
 
@@ -26,7 +26,7 @@
 .field {
   box-sizing: border-box;
   width: 100%;
-  height: 40px;
+  height: var(--size-control-md);
   padding: 0 calc(var(--spacing) * 3);
   border: 1px solid var(--input);
   border-radius: var(--radius-md);
@@ -44,7 +44,7 @@
 /* Focus: Figma는 --ring 2px 테두리. 1px 테두리 + 1px 안쪽 그림자로 높이를 유지한다 */
 .field:focus-visible {
   border-color: var(--ring);
-  box-shadow: inset 0 0 0 1px var(--ring);
+  box-shadow: inset 0 0 0 calc(var(--focus-ring-width) - 1px) var(--ring);
 }
 
 .fieldError {

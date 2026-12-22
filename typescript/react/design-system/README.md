@@ -11,12 +11,12 @@ Next.js(App Router) + React + TypeScript + CSS Modules. 추가 라이브러리 �
 | 파일 | 내용 |
 |---|---|
 | `DESIGN.md` | 토큰 표, 사용 규칙, Figma에 없는 항목 |
-| `tokens.css` | 색(Light/Dark)·글자·간격·모서리·그림자 CSS 변수 |
-| `Button.tsx` / `.module.css` | 종류 5개 × 크기 3개, 비활성, 로딩 |
+| `tokens.css` | 색(Light/Dark)·글자·간격·치수·모서리·그림자 CSS 변수 |
+| `Button.tsx` / `.module.css` | 종류 5개 × 크기 3개, 비활성 |
 | `Input.tsx` / `.module.css` | 라벨·도움말·오류 |
 | `Modal.tsx` / `.module.css` | 확인·취소·닫기, Esc, 포커스 가둠·복귀 (`<dialog>`) |
 | `Card.tsx` / `.module.css` | 제목·설명·본문·하단 버튼 |
-| `Table.tsx` / `.module.css` | 열 정렬, 빈 상태, 로딩 |
+| `Table.tsx` / `.module.css` | 열 정의 + 행 데이터, 빈 상태 |
 | `Examples.tsx` | 5개를 한 화면에 모은 미리보기 페이지 |
 
 ## 쓰는 법
@@ -44,7 +44,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 // Button: variant = primary | secondary | outline | ghost | destructive, size = sm | md | lg
 <Button onClick={save}>저장</Button>
 <Button variant="outline" size="sm" disabled>비활성</Button>
-<Button loading>저장 중</Button>           {/* 누를 수 없고 aria-busy="true" */}
 
 // Input: label은 필수. error가 있으면 helper 대신 오류를 보여주고 aria-invalid를 켠다.
 <Input label="이메일" type="email" helper="회사 메일을 입력하세요." />
@@ -62,17 +61,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   본문
 </Card>
 
-// Table: caption은 화면 읽기 프로그램용(화면에는 숨김). sortable 열은 머리글이 버튼이 된다.
+// Table: caption은 화면 읽기 프로그램용(화면에는 숨김). key는 행 타입의 키만 허용(오타는 타입 오류).
 <Table
-  caption="프로젝트 목록"
+  caption="항목 목록"
   columns={[
-    { key: "name", header: "이름", sortable: true },
-    { key: "due", header: "마감일", width: 120, sortable: true },
+    { key: "name", header: "이름" },
+    { key: "due", header: "마감일", width: 120 },
   ]}
   rows={rows}
   rowKey={(row) => row.id}
-  loading={isLoading}
-  emptyMessage="프로젝트가 없습니다."
+  emptyMessage="항목이 없습니다."
 />
 ```
 
@@ -80,8 +78,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 - 모든 버튼은 `<button>`이라 Tab·Enter·Space로 조작된다. 포커스는 `--ring`으로 보인다.
 - Input은 `<label for>`로 연결되고, 도움말·오류는 `aria-describedby`로 읽힌다.
-- Modal은 `aria-labelledby`(제목)·`aria-describedby`(설명)를 갖는다. 열면 안으로 포커스가 가고, Tab이 모달 안에서만 돌며, Esc·닫기·취소·배경 클릭으로 닫히고, 닫으면 연 버튼으로 포커스가 돌아간다.
-- Table은 정렬 열에 `aria-sort`, 로딩 중에 `aria-busy`와 `role="status"`를 둔다.
+- Modal은 `aria-labelledby`(제목)·`aria-describedby`(설명)를 갖는다. 열면 안으로 포커스가 가고, Tab·Shift+Tab이 모달 안에서만 돌며(브라우저 주소창으로도 빠지지 않음), Esc·닫기·취소·배경 클릭으로 닫히고, 닫으면 연 버튼으로 포커스가 돌아간다.
+- Table은 숨긴 `<caption>`과 `<th scope="col">`로 표 이름과 열 머리글을 읽힌다.
 
 ## 확인 방법
 

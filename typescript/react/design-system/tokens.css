@@ -104,6 +104,13 @@
   /* ── Spacing: 4px 기준. calc(var(--spacing) * n)으로 쓴다 ── */
   --spacing: 4px;
 
+  /* ── Size: Figma 컴포넌트 치수 ─────────────────────── */
+  --size-control-sm: 32px; /* Button sm 높이 */
+  --size-control-md: 40px; /* Button md·Input 필드 높이 */
+  --size-control-lg: 48px; /* Button lg 높이 */
+  --size-input-width: 320px; /* Input 기본 폭 */
+  --size-card-width: 360px; /* Card 기본 폭 */
+
   /* ── Radius ───────────────────────────────────────── */
   --radius-none: 0;
   --radius-xs: 4px;
@@ -165,8 +172,14 @@
   /* ── 상태 ─────────────────────────────────────────── */
   --opacity-disabled: 0.4;
 
-  /* Figma에 없음(구현 임시값): 모달 뒤 배경막. 값이 정해지면 바꾼다. */
+  /* Figma에 없음(구현 임시값). 값이 정해지면 바꾼다. */
+  /* 모달 폭: Card(360)보다 한 단계 넓게 400px */
+  --size-modal-width: 400px;
+  /* 모달 뒤 배경막: neutral-950(#0a0a0a) 50% */
   --overlay: rgb(10 10 10 / 0.5);
+  /* 포커스 표시 두께·간격: Input Focus 테두리 2px를 따름 */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
 }
 
 /* ── Semantic · Color (Dark) ─────────────────────────── */

@@ -16,20 +16,20 @@ import { Input } from "./Input";
 import { Modal } from "./Modal";
 import { Table, type TableColumn } from "./Table";
 
-type Project = { id: number; name: string; owner: string; status: string; due: string };
+type Item = { id: number; name: string; owner: string; status: string; due: string };
 
 // 합성 데이터. 실제 데이터를 넣지 않는다.
-const PROJECTS: Project[] = [
-  { id: 1, name: "디자인 시스템 v2", owner: "담당자 A", status: "진행 중", due: "2026-12-15" },
-  { id: 2, name: "모바일 앱 리뉴얼", owner: "담당자 B", status: "검토 중", due: "2026-12-28" },
-  { id: 3, name: "결제 플로우 개선", owner: "담당자 C", status: "지연", due: "2026-12-02" },
+const ITEMS: Item[] = [
+  { id: 1, name: "항목 A", owner: "담당자 1", status: "진행 중", due: "2026-01-15" },
+  { id: 2, name: "항목 B", owner: "담당자 2", status: "검토 중", due: "2026-01-28" },
+  { id: 3, name: "항목 C", owner: "담당자 3", status: "지연", due: "2026-01-02" },
 ];
 
-const COLUMNS: TableColumn<Project>[] = [
-  { key: "name", header: "이름", sortable: true },
+const COLUMNS: TableColumn<Item>[] = [
+  { key: "name", header: "이름" },
   { key: "owner", header: "담당자", width: 200 },
   { key: "status", header: "상태", width: 120 },
-  { key: "due", header: "마감일", width: 120, sortable: true },
+  { key: "due", header: "마감일", width: 120 },
 ];
 
 const VARIANTS = ["primary", "secondary", "outline", "ghost", "destructive"] as const;
@@ -38,7 +38,7 @@ const SIZES = ["sm", "md", "lg"] as const;
 export function Examples() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [tableState, setTableState] = useState<"data" | "empty" | "loading">("data");
+  const [empty, setEmpty] = useState(false);
 
   return (
     <main style={{ display: "grid", gap: 48, padding: 48, maxWidth: 1200 }}>
@@ -54,9 +54,6 @@ export function Examples() {
               ))}
               <Button variant={variant} disabled>
                 Disabled
-              </Button>
-              <Button variant={variant} loading>
-                Loading
               </Button>
             </div>
           ))}
@@ -81,7 +78,7 @@ export function Examples() {
       <section id="card" aria-labelledby="card-title">
         <h2 id="card-title">Card</h2>
         <Card
-          style={{ width: 360 }}
+          style={{ width: "var(--size-card-width)" }}
           title="카드 제목"
           description="카드에 대한 짧은 설명이 들어갑니다."
           footer={
@@ -111,23 +108,19 @@ export function Examples() {
       <section id="table" aria-labelledby="table-title">
         <h2 id="table-title">Table</h2>
         <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          <Button size="sm" variant="outline" onClick={() => setTableState("data")}>
+          <Button size="sm" variant="outline" onClick={() => setEmpty(false)}>
             데이터
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setTableState("empty")}>
+          <Button size="sm" variant="outline" onClick={() => setEmpty(true)}>
             빈 상태
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setTableState("loading")}>
-            로딩
-          </Button>
         </div>
-        <Card title="프로젝트">
+        <Card title="목록">
           <Table
-            caption="프로젝트 목록"
+            caption="항목 목록"
             columns={COLUMNS}
-            rows={tableState === "empty" ? [] : PROJECTS}
+            rows={empty ? [] : ITEMS}
             rowKey={(row) => row.id}
-            loading={tableState === "loading"}
           />
         </Card>
       </section>
