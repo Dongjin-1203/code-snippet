@@ -62,11 +62,11 @@ Primitive: neutral·blue·red·green·amber 각 50~950 (Tailwind 팔레트와 �
 
 | 컴포넌트 | 크기·모양 | 토큰 | Figma |
 |---|---|---|---|
-| Button | sm 32h·px12·sm 모서리·label-2 / md 40h·px16·md·label-1 / lg 48h·px20·md·body-1 | primary · secondary · outline(background+border) · ghost · destructive | 있음 (포커스·hover는 없음) |
+| Button | sm 32h·px12·sm 모서리·label-2 / md 40h·px16·md·label-1 / lg 48h·px20·md·body-1 | primary · secondary · outline(background+border) · ghost · destructive | 있음 (로딩·포커스·hover는 없음) |
 | Input | 라벨-필드-도움말 세로 간격 6, 필드 40h·px12·md 모서리 | `--input` 테두리, Focus `--ring` 2px, Error `--destructive` | 있음 |
 | Card | p24·간격16·lg 모서리·border·shadow-sm, 하단 버튼 오른쪽 정렬 간격8 | `--card` | 있음 |
 | Modal | Card와 같은 간격·글자, 폭 `--size-modal-width` | `--popover`, shadow-lg | **Figma에 없음** |
-| Table | 머리글 py8·px12 label-2 muted / 행 p12 body-2, 첫 열 label-1, 행 아래 border | `--card`, `--border` | 템플릿 "Table panel"만 있음 (빈 상태 없음) |
+| Table | 머리글 py8·px12 label-2 muted / 행 p12 body-2, 첫 열 label-1, 행 아래 border | `--card`, `--border` | 템플릿 "Table panel"만 있음 (정렬·빈·로딩 상태 없음) |
 
 ## Figma에 없음 (구현 임시값)
 
@@ -77,6 +77,6 @@ Primitive: neutral·blue·red·green·amber 각 50~950 (Tailwind 팔레트와 �
 | 배경막 `--overlay` | rgb(10 10 10 / 0.5) = neutral-950의 50% |
 | 버튼·닫기 버튼 포커스 표시 `--focus-ring-width`·`--focus-ring-offset` | `--ring` 2px outline, 간격 2px (Input Focus 테두리 2px를 따름) |
 | hover·pressed 상태 | 구현하지 않음 |
-| 표 빈 상태 | 가운데 정렬 `--muted-foreground` 글자 |
+| 버튼 로딩 표시 `--spinner-stroke`·`--duration-spin`·`--duration-spin-reduced` | 글자색 원형 회전, 선 2px, 1바퀴 800ms(움직임 줄이기 설정이면 2400ms) + `aria-busy` |
+| 표 정렬 표시·빈 상태·로딩 상태 | 머리글 옆 ▲▼↕, 가운데 정렬 `--muted-foreground` 글자 |
 | 한글 글꼴, 그리드·브레이크포인트 | 정하지 않음 (한글은 시스템 글꼴로 대체) |
-| 로딩 상태(버튼·표·모달 확인), 표 정렬 | 이 스니펫 범위 밖. 구현하지 않음 |

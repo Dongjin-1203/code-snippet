@@ -36,6 +36,8 @@ export interface ModalProps {
   confirmLabel?: string;
   cancelLabel?: string;
   confirmVariant?: ButtonVariant;
+  /** 확인 처리 중. 확인 버튼에 로딩을 표시한다. */
+  confirmLoading?: boolean;
 }
 
 const FOCUSABLE =
@@ -70,6 +72,7 @@ export function Modal({
   confirmLabel = "확인",
   cancelLabel = "취소",
   confirmVariant = "primary",
+  confirmLoading = false,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -138,7 +141,11 @@ export function Modal({
             {cancelLabel}
           </Button>
           {onConfirm && (
-            <Button variant={confirmVariant} onClick={onConfirm}>
+            <Button
+              variant={confirmVariant}
+              onClick={onConfirm}
+              loading={confirmLoading}
+            >
               {confirmLabel}
             </Button>
           )}

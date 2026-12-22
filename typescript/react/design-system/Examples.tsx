@@ -26,10 +26,10 @@ const ITEMS: Item[] = [
 ];
 
 const COLUMNS: TableColumn<Item>[] = [
-  { key: "name", header: "이름" },
+  { key: "name", header: "이름", sortable: true },
   { key: "owner", header: "담당자", width: 200 },
   { key: "status", header: "상태", width: 120 },
-  { key: "due", header: "마감일", width: 120 },
+  { key: "due", header: "마감일", width: 120, sortable: true },
 ];
 
 const VARIANTS = ["primary", "secondary", "outline", "ghost", "destructive"] as const;
@@ -38,7 +38,7 @@ const SIZES = ["sm", "md", "lg"] as const;
 export function Examples() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [empty, setEmpty] = useState(false);
+  const [tableState, setTableState] = useState<"data" | "empty" | "loading">("data");
 
   return (
     <main style={{ display: "grid", gap: 48, padding: 48, maxWidth: 1200 }}>
@@ -54,6 +54,9 @@ export function Examples() {
               ))}
               <Button variant={variant} disabled>
                 Disabled
+              </Button>
+              <Button variant={variant} loading>
+                Loading
               </Button>
             </div>
           ))}
@@ -108,18 +111,22 @@ export function Examples() {
       <section id="table" aria-labelledby="table-title">
         <h2 id="table-title">Table</h2>
         <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          <Button size="sm" variant="outline" onClick={() => setEmpty(false)}>
+          <Button size="sm" variant="outline" onClick={() => setTableState("data")}>
             데이터
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setEmpty(true)}>
+          <Button size="sm" variant="outline" onClick={() => setTableState("empty")}>
             빈 상태
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setTableState("loading")}>
+            로딩
           </Button>
         </div>
         <Card title="목록">
           <Table
             caption="항목 목록"
             columns={COLUMNS}
-            rows={empty ? [] : ITEMS}
+            rows={tableState === "empty" ? [] : ITEMS}
+            loading={tableState === "loading"}
             rowKey={(row) => row.id}
           />
         </Card>

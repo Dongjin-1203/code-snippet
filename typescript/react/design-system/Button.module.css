@@ -80,3 +80,26 @@
   background: var(--destructive);
   color: var(--destructive-foreground);
 }
+
+/* 로딩 표시: Figma에 없음 → 글자색(currentColor) 원형 회전 */
+.spinner {
+  width: 1em;
+  height: 1em;
+  box-sizing: border-box;
+  border: var(--spinner-stroke) solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: spin var(--duration-spin) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: var(--duration-spin-reduced);
+  }
+}
