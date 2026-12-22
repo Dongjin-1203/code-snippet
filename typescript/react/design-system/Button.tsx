@@ -7,7 +7,9 @@
  * 출처: Figma "My Front Design" Components › Button (Variant × Size × State)
  *       (로딩 상태는 Figma에 없음)
  */
-import type { ButtonHTMLAttributes } from "react";
+"use client";
+
+import { type ButtonHTMLAttributes, type MouseEvent, useEffect, useRef } from "react";
 
 import styles from "./Button.module.css";
 
@@ -25,6 +27,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /**
    * 처리 중 표시. 클릭은 막지만 disabled 대신 aria-disabled를 써서
    * 포커스가 버튼에 남는다(모달 안 포커스 유지). aria-busy도 켠다.
+   * 호출자가 aria-disabled를 직접 줘도 같은 방식으로 클릭을 막는다.
    */
   loading?: boolean;
 }
@@ -38,21 +41,50 @@ export function Button({
   className,
   children,
   onClick,
+  "aria-disabled": ariaDisabled,
   ...rest
 }: ButtonProps) {
   const classes = [styles.button, styles[variant], styles[size], className]
     .filter(Boolean)
     .join(" ");
+  // 로딩이면 켜고, 아니면 호출자 값을 그대로 둔다
+  const mergedAriaDisabled = loading ? true : ariaDisabled;
+  const blocked = mergedAriaDisabled === true || mergedAriaDisabled === "true";
+
+  // 막힌 상태에서는 버튼 자신에 네이티브 리스너를 달아 클릭이 위로 올라가지 않게 한다.
+  // (React 루트나 document에 위임된 네이티브 리스너까지 막기 위해 대상 단계에서 멈춘다)
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = buttonRef.current;
+    if (!el || !blocked) return;
+    const stop = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    el.addEventListener("click", stop);
+    return () => el.removeEventListener("click", stop);
+  }, [blocked]);
+
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (blocked) {
+      // 폼 제출과 상위 요소의 클릭 핸들러(이벤트 위임 포함)까지 막는다
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    onClick?.(event);
+  };
 
   return (
     <button
       {...rest}
+      ref={buttonRef}
       type={type}
       className={classes}
       disabled={disabled}
-      aria-disabled={loading || undefined}
+      aria-disabled={mergedAriaDisabled}
       aria-busy={loading || undefined}
-      onClick={loading ? (event) => event.preventDefault() : onClick}
+      onClick={handleClick}
     >
       {loading && <span className={styles.spinner} aria-hidden="true" />}
       {children}
