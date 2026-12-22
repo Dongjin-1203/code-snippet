@@ -22,7 +22,10 @@ export type ButtonSize = "sm" | "md" | "lg";
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** 처리 중 표시. 누를 수 없게 하고 aria-busy를 켠다. */
+  /**
+   * 처리 중 표시. 클릭은 막지만 disabled 대신 aria-disabled를 써서
+   * 포커스가 버튼에 남는다(모달 안 포커스 유지). aria-busy도 켠다.
+   */
   loading?: boolean;
 }
 
@@ -34,6 +37,7 @@ export function Button({
   type = "button",
   className,
   children,
+  onClick,
   ...rest
 }: ButtonProps) {
   const classes = [styles.button, styles[variant], styles[size], className]
@@ -45,8 +49,10 @@ export function Button({
       {...rest}
       type={type}
       className={classes}
-      disabled={disabled || loading}
+      disabled={disabled}
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
+      onClick={loading ? (event) => event.preventDefault() : onClick}
     >
       {loading && <span className={styles.spinner} aria-hidden="true" />}
       {children}

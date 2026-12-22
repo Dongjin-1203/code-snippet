@@ -37,6 +37,7 @@ const SIZES = ["sm", "md", "lg"] as const;
 
 export function Examples() {
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [tableState, setTableState] = useState<"data" | "empty" | "loading">("data");
 
@@ -103,7 +104,15 @@ export function Examples() {
           onClose={() => setOpen(false)}
           title="변경 사항을 저장할까요?"
           description="저장하지 않으면 입력한 내용이 사라집니다."
-          onConfirm={() => setOpen(false)}
+          // 저장 처리를 흉내 낸다: 1.5초 로딩 후 닫기
+          onConfirm={() => {
+            setSaving(true);
+            setTimeout(() => {
+              setSaving(false);
+              setOpen(false);
+            }, 1500);
+          }}
+          confirmLoading={saving}
           confirmLabel="저장"
         />
       </section>

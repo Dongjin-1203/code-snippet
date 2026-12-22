@@ -52,11 +52,13 @@ function trapTab(event: KeyboardEvent<HTMLDialogElement>): void {
   if (items.length === 0) return;
   const first = items[0];
   const last = items[items.length - 1];
-  const active = document.activeElement;
-  if (event.shiftKey && (active === first || active === event.currentTarget)) {
+  const active = document.activeElement as HTMLElement | null;
+  // 포커스가 목록 밖(dialog 자신, 비활성화된 버튼, body)에 있어도 모달 안으로 되돌린다
+  const inList = active !== null && items.includes(active);
+  if (event.shiftKey && (!inList || active === first)) {
     event.preventDefault();
     last.focus();
-  } else if (!event.shiftKey && active === last) {
+  } else if (!event.shiftKey && (!inList || active === last)) {
     event.preventDefault();
     first.focus();
   }

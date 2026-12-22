@@ -44,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 // Button: variant = primary | secondary | outline | ghost | destructive, size = sm | md | lg
 <Button onClick={save}>저장</Button>
 <Button variant="outline" size="sm" disabled>비활성</Button>
-<Button loading>저장 중</Button>           {/* 누를 수 없고 aria-busy="true" */}
+<Button loading>저장 중</Button>           {/* 클릭 막힘, aria-disabled·aria-busy, 포커스는 유지 */}
 
 // Input: label은 필수. error가 있으면 helper 대신 오류를 보여주고 aria-invalid를 켠다.
 <Input label="이메일" type="email" helper="회사 메일을 입력하세요." />
