@@ -80,6 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 ## 접근성
 
 - 모든 버튼은 `<button>`이라 Tab·Enter·Space로 조작된다. 포커스는 `--ring`으로 보인다.
+- 로딩·`aria-disabled` 버튼은 JavaScript가 붙기 전에는 `disabled`로, 붙은 뒤에는 `aria-disabled`로 그려 제출을 막는다. 서버 액션의 중복 제출은 `useFormStatus` 등으로 따로 막는다.
 - Input은 `<label for>`로 연결되고, 도움말·오류는 `aria-describedby`로 읽힌다.
 - Modal은 `aria-labelledby`(제목)·`aria-describedby`(설명)를 갖는다. 열면 안으로 포커스가 가고, Tab·Shift+Tab이 모달 안에서만 돌며(브라우저 주소창으로도 빠지지 않음), Esc·닫기·취소·배경 클릭으로 닫히고, 닫으면 연 버튼으로 포커스가 돌아간다.
 - Table은 숨긴 `<caption>`과 `<th scope="col">`로 표 이름과 열 머리글을 읽힌다. 정렬 열에 `aria-sort`, 로딩 중에 `aria-busy`와 `role="status"`를 둔다.

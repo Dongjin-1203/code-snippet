@@ -9,7 +9,13 @@
  */
 "use client";
 
-import { type ButtonHTMLAttributes, type MouseEvent, useEffect, useRef } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type MouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import styles from "./Button.module.css";
 
@@ -54,6 +60,10 @@ export function Button({
   // 막힌 상태에서는 버튼 자신에 네이티브 리스너를 달아 클릭이 위로 올라가지 않게 한다.
   // (React 루트나 document에 위임된 네이티브 리스너까지 막기 위해 대상 단계에서 멈춘다)
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // JavaScript가 붙기 전(서버 HTML)에는 막힌 버튼을 진짜 disabled로 그려 폼 제출을 막는다.
+  // hydration 뒤에는 aria-disabled로 바꿔 포커스가 버튼에 남게 한다.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   useEffect(() => {
     const el = buttonRef.current;
     if (!el || !blocked) return;
@@ -81,7 +91,7 @@ export function Button({
       ref={buttonRef}
       type={type}
       className={classes}
-      disabled={disabled}
+      disabled={disabled || (blocked && !hydrated)}
       aria-disabled={mergedAriaDisabled}
       aria-busy={loading || undefined}
       onClick={handleClick}
