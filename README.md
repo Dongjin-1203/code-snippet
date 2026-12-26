@@ -14,6 +14,10 @@
 - [basic_chatbot](python/langchain/basic_chatbot.py) — LangChain 1.x LCEL + OpenAI 기본 챗봇 (대화 기록, 스트리밍)
 - [rag_agent/](python/langchain/rag_agent/) — 규칙 라우팅 + RAG 서브에이전트 + Qdrant RRF 하이브리드 검색 (create_agent)
 
+### mlops
+- [mlflow_auth](python/mlops/mlflow_auth.py) — IAP 뒤 MLflow 서버 연결 (서비스 계정 가장 토큰, 키 파일 없음, 자동 갱신)
+- [tracking](python/mlops/tracking.py) — MLflow 실험 이름·표준 태그 규칙, 오프라인(SQLite) 기록과 서버로 옮기기
+
 ## TypeScript
 ### react
 - [design-system/](typescript/react/design-system/) — Figma 디자인 시스템 토큰(CSS 변수) + 기본 컴포넌트 5개 (버튼·입력창·모달·카드·표, Next.js)
