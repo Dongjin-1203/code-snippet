@@ -134,9 +134,12 @@ def _refresh_loop(stop: threading.Event) -> None:
         try:
             if not sa or not uri or mlflow.get_tracking_uri() != uri:
                 # 추적 URI가 바뀌었으면 토큰을 다른 곳으로 보내지 않게 지우고 멈춘다.
+                # 그 사이 connect()가 새 대상으로 바꿨으면(세대가 다름) 이 스레드가 계속
+                # 일해야 하므로 멈추지 않고 다음 주기에 새 대상을 읽는다.
                 with _lock:
-                    if gen == _generation:
-                        _clear_token()
+                    if gen != _generation:
+                        continue
+                    _clear_token()
                 return
             token = _fetch_token(sa, uri)
             with _lock:
