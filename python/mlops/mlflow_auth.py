@@ -11,9 +11,9 @@
     MLFLOW_IAP_CLIENT_ID  (선택) 있으면 이 OAuth 클라이언트 ID를 audience로 한 OIDC
                           ID 토큰을 쓴다. 없으면 서명된 서비스 계정 JWT를 쓴다.
     MLFLOW_SUPPRESS_PRINTING_URL_TO_STDOUT
-                          connect()가 비어 있으면 "true"로 채운다. 실행이 끝날 때
-                          MLflow가 서버 주소(View run/experiment)를 출력하지 않게 한다.
-                          직접 정한 값이 있으면 그대로 둔다.
+                          정하지 않았거나 빈 문자열이면 connect()가 "true"로 채운다.
+                          실행이 끝날 때 MLflow가 서버 주소(View run/experiment)를
+                          출력하지 않게 한다. 직접 정한 값이 있으면 그대로 둔다.
 사용 예:
     # 한 번: gcloud auth application-default login
     from mlflow_auth import child_env, connect, disconnect
@@ -196,7 +196,10 @@ def connect(
         raise ValueError("MLFLOW_TRACKING_URI와 MLFLOW_CLIENT_SA가 필요하다")
     if not uri.startswith("https://"):
         raise ValueError("MLFLOW_TRACKING_URI는 https:// 주소여야 한다")
-    os.environ.setdefault(SUPPRESS_URL_ENV, "true")  # 쓰는 쪽이 정한 값은 존중
+    # 쓰는 쪽이 정한 값은 존중한다. 빈 문자열은 MLflow가 ValueError를 내므로
+    # 정하지 않은 것으로 보고 채운다.
+    if not os.environ.get(SUPPRESS_URL_ENV):
+        os.environ[SUPPRESS_URL_ENV] = "true"
 
     token = _fetch_token(sa, uri)
     with _lock:
