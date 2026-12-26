@@ -19,7 +19,7 @@
 
     # Kaggle: 파일에 기록 → 출력 내려받기 → 내 PC에서 connect() 후 옮기기
     offline_store("/kaggle/working/mlflow_offline")
-    setup("frame-to-action", "offline", "baseline")
+    setup("my-project", "offline", "baseline")
     ...
     connect(); sync_offline("/path/to/mlflow_offline")
 출처: https://mlflow.org/docs/latest/ml/tracking/
@@ -43,6 +43,7 @@ MAX_METRICS_PER_BATCH = 1000  # MLflow log_batch 한도
 MAX_PARAMS_TAGS_PER_BATCH = 100
 SKIP_TAGS = {"mlflow.runName"}  # run_name 인자로 따로 넘긴다
 RUN_NAME_DATE = re.compile(r"^\d{8}-")
+TOKEN_ENV = "MLFLOW_TRACKING_TOKEN"  # mlflow_auth.connect()가 채우는 토큰
 
 
 def experiment_name(project: str, task: str, model: str) -> str:
@@ -103,6 +104,11 @@ def setup(project: str, task: str, model: str) -> str:
     return mlflow.set_experiment(name).experiment_id
 
 
+def _env_without_token() -> dict[str, str]:
+    """자식 프로세스용 환경 변수. connect()가 넣은 서버 토큰은 넘기지 않는다."""
+    return {k: v for k, v in os.environ.items() if k != TOKEN_ENV}
+
+
 def _git_commit() -> str:
     """현재 폴더의 git HEAD 커밋. git이 없거나 저장소가 아니면 "unknown"."""
     try:
@@ -112,6 +118,7 @@ def _git_commit() -> str:
             text=True,
             check=True,
             timeout=5,
+            env=_env_without_token(),
         )
     except (OSError, subprocess.SubprocessError):
         return "unknown"

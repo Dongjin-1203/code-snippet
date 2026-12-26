@@ -12,8 +12,14 @@
                           ID 토큰을 쓴다. 없으면 서명된 서비스 계정 JWT를 쓴다.
 사용 예:
     # 한 번: gcloud auth application-default login
-    from mlflow_auth import connect
+    from mlflow_auth import child_env, connect, disconnect
     connect()  # 이후 mlflow.log_* 를 그대로 쓴다
+    subprocess.run(cmd, env=child_env())  # 자식 프로세스에는 토큰을 넘기지 않는다
+    disconnect()  # 다른 추적 URI로 바꾸기 전에 토큰을 지운다
+주의:
+    MLflow는 MLFLOW_TRACKING_TOKEN을 지금 추적 URI가 어디든 함께 보낸다. connect() 뒤에
+    mlflow.set_tracking_uri()로 다른 서버를 가리키려면 먼저 disconnect()를 부른다.
+    환경 변수는 자식 프로세스가 물려받으므로 외부 명령은 env=child_env()로 실행한다.
 출처: IAP 프로그램 인증 https://cloud.google.com/iap/docs/authentication-howto
 """
 
@@ -21,10 +27,10 @@ import json
 import os
 import threading
 import time
+import warnings
 
 import google.auth
 import google.auth.exceptions
-import requests
 from google.auth import impersonated_credentials
 from google.auth.transport.requests import AuthorizedSession, Request
 
@@ -37,10 +43,17 @@ SIGN_JWT_URL = (
     "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{sa}:signJwt"
 )
 
+TOKEN_ENV = "MLFLOW_TRACKING_TOKEN"
+
 # 갱신 스레드는 프로세스당 하나만 둔다. connect()를 다시 부르면 대상만 바꾼다.
 _target: dict[str, str] = {}
 _refresher: threading.Thread | None = None
+_stop = threading.Event()
 _lock = threading.Lock()
+
+
+class TokenError(RuntimeError):
+    """토큰 발급 실패. 메시지에 계정·주소·토큰을 넣지 않는다."""
 
 
 def _signed_jwt(client_sa: str, tracking_uri: str) -> str:
@@ -61,7 +74,7 @@ def _signed_jwt(client_sa: str, tracking_uri: str) -> str:
     )
     if not resp.ok:
         # 응답·URL에 계정 주소가 들어 있으므로 상태 코드만 남긴다.
-        raise RuntimeError(f"signJwt 실패 (HTTP {resp.status_code})")
+        raise TokenError(f"signJwt 실패 (HTTP {resp.status_code})")
     return resp.json()["signedJwt"]
 
 
@@ -88,23 +101,46 @@ def _fetch_token(client_sa: str, tracking_uri: str) -> str:
         if client_id:
             return _id_token(client_sa, client_id)
         return _signed_jwt(client_sa, tracking_uri)
-    except (google.auth.exceptions.GoogleAuthError, requests.RequestException) as e:
-        # 원래 예외 메시지에 계정 주소가 있을 수 있어 유형 이름만 남기고 끊는다.
-        raise RuntimeError(f"MLflow 토큰 발급 실패 ({type(e).__name__})") from None
+    except TokenError:
+        raise
+    except Exception as e:
+        # 원래 예외 메시지(인증 오류, 응답 본문, KeyError 등)에 계정 주소가 있을 수
+        # 있어 유형 이름만 남기고 원래 예외와의 연결을 끊는다.
+        hint = ""
+        if isinstance(e, google.auth.exceptions.DefaultCredentialsError):
+            hint = " - gcloud auth application-default login 필요"
+        raise TokenError(f"MLflow 토큰 발급 실패 ({type(e).__name__}){hint}") from None
+
+
+def _clear_token() -> None:
+    """토큰 환경 변수를 지운다."""
+    os.environ.pop(TOKEN_ENV, None)
 
 
 def _refresh_loop() -> None:
-    """주기적으로 토큰을 새로 받아 환경 변수를 바꾼다."""
+    """주기적으로 토큰을 새로 받아 환경 변수를 바꾼다. disconnect()로 멈춘다."""
+    import mlflow
+
     delay = REFRESH_EVERY_SEC
-    while True:
-        time.sleep(delay)
+    while not _stop.wait(delay):
         with _lock:
-            sa, uri = _target["sa"], _target["uri"]
+            sa, uri = _target.get("sa"), _target.get("uri")
         try:
-            os.environ["MLFLOW_TRACKING_TOKEN"] = _fetch_token(sa, uri)
+            if not sa or not uri or mlflow.get_tracking_uri() != uri:
+                # 추적 URI가 바뀌었으면 토큰을 다른 곳으로 보내지 않게 지우고 멈춘다.
+                _clear_token()
+                return
+            os.environ[TOKEN_ENV] = _fetch_token(sa, uri)
             delay = REFRESH_EVERY_SEC
-        except RuntimeError:
-            # 기존 토큰은 만료 전까지 유효하다. 계속 실패하면 요청이 401로 드러난다.
+        except Exception as e:
+            # 어떤 예외에도 스레드를 살려 두고 다시 시도한다. 실패는 경고로 드러낸다.
+            # 기존 토큰은 만료 전까지 유효하고, 계속 실패하면 요청이 401로 드러난다.
+            reason = str(e) if isinstance(e, TokenError) else type(e).__name__
+            warnings.warn(
+                f"MLflow 토큰 갱신 실패, {RETRY_AFTER_SEC}초 뒤 다시 시도: {reason}",
+                RuntimeWarning,
+                stacklevel=1,
+            )
             delay = RETRY_AFTER_SEC
 
 
@@ -120,9 +156,13 @@ def connect(
         client_sa: 가장할 서비스 계정 이메일. 없으면 MLFLOW_CLIENT_SA 환경 변수.
         keep_fresh: True면 백그라운드 스레드가 45분마다 토큰을 새로 받는다.
 
+    토큰은 환경 변수에 있으므로 자식 프로세스는 env=child_env()로 실행한다.
+    다른 추적 URI로 바꾸기 전에는 disconnect()를 부른다. 갱신 스레드도 추적 URI가
+    바뀐 것을 보면 토큰을 지우고 멈추지만, 그때까지(최대 45분) 토큰이 남는다.
+
     Raises:
         ValueError: 설정이 없거나 주소가 https가 아닐 때 (토큰이 평문으로 나가지 않게).
-        RuntimeError: 토큰 발급에 실패했을 때.
+        TokenError: 토큰 발급에 실패했을 때 (RuntimeError의 하위 클래스).
     """
     import mlflow
 
@@ -134,17 +174,44 @@ def connect(
     if not uri.startswith("https://"):
         raise ValueError("MLFLOW_TRACKING_URI는 https:// 주소여야 한다")
 
-    os.environ["MLFLOW_TRACKING_TOKEN"] = _fetch_token(sa, uri)
+    os.environ[TOKEN_ENV] = _fetch_token(sa, uri)
     os.environ["MLFLOW_TRACKING_URI"] = uri
     mlflow.set_tracking_uri(uri)
 
     with _lock:
         _target.update(sa=sa, uri=uri)
-        if keep_fresh and _refresher is None:
+        if keep_fresh and (_refresher is None or not _refresher.is_alive()):
+            _stop.clear()
             _refresher = threading.Thread(
                 target=_refresh_loop, name="mlflow-token-refresh", daemon=True
             )
             _refresher.start()
+
+
+def disconnect() -> None:
+    """토큰 환경 변수를 지우고 갱신 스레드를 멈춘다. 추적 URI는 바꾸지 않는다."""
+    global _refresher
+    with _lock:
+        _target.clear()
+        _stop.set()
+        thread, _refresher = _refresher, None
+    _clear_token()
+    if thread is not None:
+        thread.join(timeout=5)
+
+
+def child_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """토큰을 뺀 환경 변수 사본. subprocess.run(..., env=child_env())로 쓴다.
+
+    Args:
+        extra: 덧붙일 환경 변수.
+
+    Returns:
+        MLFLOW_TRACKING_TOKEN이 없는 환경 변수 dict.
+    """
+    env = {k: v for k, v in os.environ.items() if k != TOKEN_ENV}
+    env.update(extra or {})
+    return env
 
 
 if __name__ == "__main__":
@@ -154,3 +221,4 @@ if __name__ == "__main__":
     #       export MLFLOW_CLIENT_SA=YOUR_CLIENT_SA
     connect()
     print(mlflow.get_tracking_uri() == os.environ["MLFLOW_TRACKING_URI"])
+    disconnect()
