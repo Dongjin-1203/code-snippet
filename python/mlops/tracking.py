@@ -25,6 +25,7 @@
 출처: https://mlflow.org/docs/latest/ml/tracking/
 """
 
+import contextlib
 import datetime
 import os
 import re
@@ -39,6 +40,12 @@ from mlflow.tracking import MlflowClient
 OFFLINE_DB_NAME = "mlflow.db"
 OFFLINE_ARTIFACT_DIR = "artifacts"
 SOURCE_RUN_TAG = "offline_source_run_id"  # 옮긴 실행에 원래 run_id를 남겨 중복을 막는다
+PENDING_RUN_TAG = "offline_sync_pending"  # 다 옮기기 전까지 붙는다. 값은 원래 run_id
+CONTROL_TAGS = {
+    SOURCE_RUN_TAG,
+    PENDING_RUN_TAG,
+}  # sync가 관리한다. 원본에서 복사하지 않음
+SUPPRESS_URL_ENV = "MLFLOW_SUPPRESS_PRINTING_URL_TO_STDOUT"
 MAX_METRICS_PER_BATCH = 1000  # MLflow log_batch 한도
 MAX_PARAMS_TAGS_PER_BATCH = 100
 SKIP_TAGS = {"mlflow.runName"}  # run_name 인자로 따로 넘긴다
@@ -195,12 +202,14 @@ def offline_store(path: str | Path) -> str:
     return uri
 
 
-def _all_runs(client: MlflowClient, experiment_id: str) -> list:
-    """실험의 활성 실행을 페이지를 넘기며 모두 모은다."""
+def _all_runs(
+    client: MlflowClient, experiment_id: str, view_type: int = ViewType.ACTIVE_ONLY
+) -> list:
+    """실험의 실행(기본은 활성만)을 페이지를 넘기며 모두 모은다."""
     runs, token = [], None
     while True:
         page = client.search_runs(
-            [experiment_id], run_view_type=ViewType.ACTIVE_ONLY, page_token=token
+            [experiment_id], run_view_type=view_type, page_token=token
         )
         runs.extend(page)
         token = page.token
@@ -213,34 +222,106 @@ def _chunks(items: list, size: int) -> list[list]:
     return [items[i : i + size] for i in range(0, len(items), size)]
 
 
-def _copy_run(src: MlflowClient, dst: MlflowClient, run, dst_exp_id: str) -> str:
-    """실행 하나(파라미터·지표 이력·태그·산출물·상태)를 옮기고 새 run_id를 반환한다."""
+def _copy_run(src: MlflowClient, dst: MlflowClient, run, dst_id: str) -> None:
+    """실행 하나를 dst_id로 옮긴다. 이미 있는 파라미터·지표 점은 건너뛴다.
+
+    이어 쓰기(이전 시도가 중간에 실패한 실행)에도 그대로 쓴다. 태그는 같은 값으로
+    덮어쓰고, 산출물은 같은 경로에 다시 올려 덮어쓴다.
+    """
     info = run.info
-    tags = {k: v for k, v in run.data.tags.items() if k not in SKIP_TAGS}
-    new_id = dst.create_run(
-        dst_exp_id, start_time=info.start_time, tags=tags, run_name=info.run_name
-    ).info.run_id
+    have = dst.get_run(dst_id).data
+    tags = [
+        RunTag(k, v)
+        for k, v in run.data.tags.items()
+        if k not in SKIP_TAGS and k not in CONTROL_TAGS
+    ]
+    for chunk in _chunks(tags, MAX_PARAMS_TAGS_PER_BATCH):
+        dst.log_batch(dst_id, tags=chunk)
+    params = [Param(k, v) for k, v in run.data.params.items() if k not in have.params]
+    for chunk in _chunks(params, MAX_PARAMS_TAGS_PER_BATCH):
+        dst.log_batch(dst_id, params=chunk)
+    metrics: list[Metric] = []
+    for key in run.data.metrics:
+        seen = set()
+        if key in have.metrics:
+            seen = {
+                (m.step, m.timestamp, m.value)
+                for m in dst.get_metric_history(dst_id, key)
+            }
+        metrics.extend(
+            m
+            for m in src.get_metric_history(info.run_id, key)
+            if (m.step, m.timestamp, m.value) not in seen
+        )
+    for chunk in _chunks(metrics, MAX_METRICS_PER_BATCH):
+        dst.log_batch(dst_id, metrics=chunk)
+    with tempfile.TemporaryDirectory() as tmp:
+        local = Path(src.download_artifacts(info.run_id, "", tmp))
+        if any(local.iterdir()):
+            dst.log_artifacts(dst_id, str(local))
+    if info.status != RunStatus.to_string(RunStatus.RUNNING):
+        dst.set_terminated(dst_id, status=info.status, end_time=info.end_time)
+    elif dst.get_run(dst_id).info.status != info.status:
+        # 원본이 아직 RUNNING이면(예: 끊긴 커널) 이전 시도가 남긴 FAILED를 되돌린다.
+        dst.update_run(dst_id, status=info.status)
+
+
+@contextlib.contextmanager
+def _suppress_url_print(force: bool = False):
+    """MLflow가 실행을 닫을 때 서버 주소를 stdout에 쓰지 않게 잠시 끈다.
+
+    MLflow는 HTTP 대상에서 set_terminated가 상태를 바꾸기 전에 이모지와 주소를 쓴다.
+    cp949 같은 stdout에서는 여기서 UnicodeEncodeError가 나 실행이 RUNNING에 남는다.
+    force=False면 쓰는 쪽이 정한 값을 존중하고, True면 그 동안만 무조건 끈다.
+    """
+    old = os.environ.get(SUPPRESS_URL_ENV)
+    # 빈 문자열은 정하지 않은 것으로 본다 (MLflow는 빈 문자열에서 ValueError를 낸다).
+    if force or not old:
+        os.environ[SUPPRESS_URL_ENV] = "true"
     try:
-        params = [Param(k, v) for k, v in run.data.params.items()]
-        for chunk in _chunks(params, MAX_PARAMS_TAGS_PER_BATCH):
-            dst.log_batch(new_id, params=chunk)
-        metrics: list[Metric] = []
-        for key in run.data.metrics:
-            metrics.extend(src.get_metric_history(info.run_id, key))
-        for chunk in _chunks(metrics, MAX_METRICS_PER_BATCH):
-            dst.log_batch(new_id, metrics=chunk)
-        with tempfile.TemporaryDirectory() as tmp:
-            local = Path(src.download_artifacts(info.run_id, "", tmp))
-            if any(local.iterdir()):
-                dst.log_artifacts(new_id, str(local))
-        if info.status != RunStatus.to_string(RunStatus.RUNNING):
-            dst.set_terminated(new_id, status=info.status, end_time=info.end_time)
-        # 원래 run_id 태그는 마지막에 붙인다. 중간에 실패한 실행은 다음에 다시 옮긴다.
-        dst.log_batch(new_id, tags=[RunTag(SOURCE_RUN_TAG, info.run_id)])
-    except Exception:
-        dst.delete_run(new_id)  # 반쯤 옮긴 실행을 남기지 않는다
+        yield
+    finally:
+        if old is None:
+            os.environ.pop(SUPPRESS_URL_ENV, None)
+        else:
+            os.environ[SUPPRESS_URL_ENV] = old
+
+
+def _sync_run(
+    src: MlflowClient, dst: MlflowClient, run, dst_exp_id: str, pending_id: str | None
+) -> str:
+    """실행 하나를 옮기고(또는 이어 쓰고) 대상 run_id를 반환한다.
+
+    중간에 실패하면 대상 실행을 지우지 않고 FAILED로 닫는다. PENDING_RUN_TAG가 남아
+    있으므로 다음 sync_offline이 같은 실행을 이어 쓴다 (지운 실행이 쌓이지 않는다).
+    """
+    src_id = run.info.run_id
+    dst_id = (
+        pending_id
+        or dst.create_run(
+            dst_exp_id,
+            start_time=run.info.start_time,
+            tags={PENDING_RUN_TAG: src_id},
+            run_name=run.info.run_name,
+        ).info.run_id
+    )
+    copied = False
+    try:
+        _copy_run(src, dst, run, dst_id)
+        copied = True  # 상태까지 오프라인과 같다. 남은 것은 태그 정리뿐이다
+        # SOURCE를 마지막에 붙인다. SOURCE가 있고 PENDING이 없어야 끝난 실행이다.
+        dst.log_batch(dst_id, tags=[RunTag(SOURCE_RUN_TAG, src_id)])
+        dst.delete_tag(dst_id, PENDING_RUN_TAG)
+    except BaseException:
+        # 태그 정리 단계에서 실패했으면 상태는 이미 맞으므로 FAILED로 덮지 않는다.
+        # PENDING이 남아 있으면 다음 sync가 이어 써서 정리한다.
+        if not copied:
+            # 닫기마저 실패해도(예: 네트워크 끊김) 원래 예외를 그대로 올린다.
+            # 출력 문제로 닫기가 실패하지 않게 이 호출 동안은 주소 출력을 끈다.
+            with contextlib.suppress(Exception), _suppress_url_print(force=True):
+                dst.set_terminated(dst_id, status=RunStatus.to_string(RunStatus.FAILED))
         raise
-    return new_id
+    return dst_id
 
 
 def sync_offline(path: str | Path, experiments: list[str] | None = None) -> list[str]:
@@ -248,14 +329,19 @@ def sync_offline(path: str | Path, experiments: list[str] | None = None) -> list
 
     옮기는 것: 실험(이름 기준), 실행 이름·시작/종료 시각·상태, 파라미터, 지표 이력
     (step·timestamp 포함), 태그, 산출물. 옮기지 않는 것: 모델 레지스트리, LoggedModel,
-    trace, 데이터셋 입력. 이미 옮긴 실행(SOURCE_RUN_TAG로 확인)은 건너뛴다.
+    trace, 데이터셋 입력. 원본의 sync 제어 태그(CONTROL_TAGS). 이미 옮긴 실행
+    (SOURCE_RUN_TAG가 있고 PENDING_RUN_TAG가 없음)은 건너뛴다.
+    중간에 실패한 실행은 지우지 않고 FAILED와 PENDING_RUN_TAG로 남기며, 다시 부르면
+    그 실행을 파라미터·지표 중복 없이 이어 쓰고 상태를 오프라인과 맞춘다.
+    옮기는 동안 MLFLOW_SUPPRESS_PRINTING_URL_TO_STDOUT를 정하지 않았으면 켜서, 실행을
+    닫을 때 서버 주소가 출력되지 않게 한다(끝나면 원래대로 돌린다).
 
     Args:
         path: offline_store에 준 폴더.
         experiments: 옮길 실험 이름 목록. 없으면 실행이 있는 실험 전부.
 
     Returns:
-        이번에 새로 만든 대상 쪽 run_id 목록.
+        이번 호출에서 다 옮긴(새로 만들었거나 이어 쓴) 대상 쪽 run_id 목록.
 
     Raises:
         FileNotFoundError: 폴더에 mlflow.db가 없을 때.
@@ -287,15 +373,23 @@ def sync_offline(path: str | Path, experiments: list[str] | None = None) -> list
             raise ValueError(f"대상 실험이 삭제 상태다: {exp.name}")
         else:
             dst_exp_id = dst_exp.experiment_id
+        existing = _all_runs(dst, dst_exp_id, ViewType.ALL)
+        # SOURCE가 있어도 PENDING이 남아 있으면 정리 단계에서 실패한 것이므로 이어 쓴다.
+        done = {
+            r.data.tags[SOURCE_RUN_TAG]
+            for r in existing
+            if SOURCE_RUN_TAG in r.data.tags and PENDING_RUN_TAG not in r.data.tags
+        }
+        pending = {
+            r.data.tags[PENDING_RUN_TAG]: r.info.run_id
+            for r in existing
+            if PENDING_RUN_TAG in r.data.tags and r.info.lifecycle_stage == "active"
+        }
         for run in runs:
-            done = dst.search_runs(
-                [dst_exp_id],
-                filter_string=f"tags.{SOURCE_RUN_TAG} = '{run.info.run_id}'",
-                run_view_type=ViewType.ALL,
-                max_results=1,
-            )
-            if not done:
-                created.append(_copy_run(src, dst, run, dst_exp_id))
+            if run.info.run_id not in done:
+                pending_id = pending.get(run.info.run_id)
+                with _suppress_url_print():
+                    created.append(_sync_run(src, dst, run, dst_exp_id, pending_id))
     return created
 
 
